@@ -1,0 +1,93 @@
+Project PpeOrdersIvanovo {
+  database_type: 'SQL Server'
+}
+
+Table dbo.Roles {
+  RoleId int [pk, increment, not null]
+  RoleName nvarchar(40) [not null, unique]
+}
+
+Table dbo.Users {
+  UserId int [pk, increment, not null]
+  LastName nvarchar(60) [not null]
+  FirstName nvarchar(60) [not null]
+  MiddleName nvarchar(60) [null]
+  Login nvarchar(40) [not null, unique]
+  RoleId int [not null]
+}
+
+Table dbo.Categories {
+  CategoryId int [pk, increment, not null]
+  CategoryName nvarchar(80) [not null, unique]
+}
+
+Table dbo.Subcategories {
+  SubcategoryId int [pk, increment, not null]
+  CategoryId int [not null]
+  SubcategoryName nvarchar(80) [not null]
+
+  indexes {
+    (CategoryId, SubcategoryName) [unique, name: 'UQ_Subcategories_Category_Name']
+  }
+}
+
+Table dbo.Products {
+  ProductId int [pk, increment, not null]
+  SubcategoryId int [not null]
+  ProductName nvarchar(120) [not null, unique]
+  Manufacturer nvarchar(100) [not null]
+  Composition nvarchar(250) [not null]
+  Description nvarchar(max) [not null]
+  ImageData varbinary(max) [null]
+  Price decimal(18,2) [not null]
+}
+
+Table dbo.Sizes {
+  SizeId int [pk, increment, not null]
+  SizeValue nvarchar(30) [not null, unique]
+}
+
+Table dbo.ProductItems {
+  ProductItemId int [pk, increment, not null]
+  ProductId int [not null]
+  SizeId int [not null]
+  Quantity int [not null, default: 0]
+
+  indexes {
+    (ProductId, SizeId) [unique, name: 'UQ_ProductItems_Product_Size']
+  }
+}
+
+Table dbo.Clients {
+  ClientId int [pk, increment, not null]
+  LastName nvarchar(60) [not null]
+  FirstName nvarchar(60) [not null]
+  MiddleName nvarchar(60) [null]
+}
+
+Table dbo.Orders {
+  OrderId int [pk, increment, not null]
+  OrderDate date [not null, default: `CONVERT(date, GETDATE())`]
+  ClientId int [not null]
+}
+
+Table dbo.OrderItems {
+  OrderItemId int [pk, increment, not null]
+  OrderId int [not null]
+  ProductItemId int [not null]
+  Quantity int [not null]
+  UnitPrice decimal(18,2) [not null]
+
+  indexes {
+    (OrderId, ProductItemId) [unique, name: 'UQ_OrderItems_Order_ProductItem']
+  }
+}
+
+Ref FK_Users_Roles: dbo.Users.RoleId > dbo.Roles.RoleId [delete: no action, update: no action]
+Ref FK_Subcategories_Categories: dbo.Subcategories.CategoryId > dbo.Categories.CategoryId [delete: no action, update: no action]
+Ref FK_Products_Subcategories: dbo.Products.SubcategoryId > dbo.Subcategories.SubcategoryId [delete: no action, update: no action]
+Ref FK_ProductItems_Products: dbo.ProductItems.ProductId > dbo.Products.ProductId [delete: no action, update: no action]
+Ref FK_ProductItems_Sizes: dbo.ProductItems.SizeId > dbo.Sizes.SizeId [delete: no action, update: no action]
+Ref FK_Orders_Clients: dbo.Orders.ClientId > dbo.Clients.ClientId [delete: no action, update: no action]
+Ref FK_OrderItems_Orders: dbo.OrderItems.OrderId > dbo.Orders.OrderId [delete: no action, update: no action]
+Ref FK_OrderItems_ProductItems: dbo.OrderItems.ProductItemId > dbo.ProductItems.ProductItemId [delete: no action, update: no action]
