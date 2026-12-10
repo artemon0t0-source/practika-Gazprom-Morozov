@@ -1,0 +1,120 @@
+using System.Collections.Generic;
+using System.Data;
+using Microsoft.Data.SqlClient;
+using PpeOrdersIvanovo.Models;
+
+namespace PpeOrdersIvanovo.DataAccess
+{
+    internal static class CatalogRepository
+    {
+        public static List<CatalogCategory> GetCategories()
+        {
+            List<CatalogCategory> categories = new List<CatalogCategory>();
+
+            const string sql = @"SELECT CategoryId, CategoryName
+                                 FROM dbo.Categories
+                                 ORDER BY CategoryName;";
+
+            using (SqlConnection connection = Database.CreateConnection())
+            {
+                connection.Open();
+
+                using (SqlCommand command = new SqlCommand(sql, connection))
+                using (SqlDataReader reader = command.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        CatalogCategory category = new CatalogCategory();
+                        category.CategoryId = reader.GetInt32(0);
+                        category.CategoryName = reader.GetString(1);
+                        categories.Add(category);
+                    }
+                }
+            }
+
+            return categories;
+        }
+
+        public static List<CatalogProduct> GetProducts(string search, int categoryId)
+        {
+            List<CatalogProduct> products = new List<CatalogProduct>();
+
+            const string sql = @"
+                DECLARE @Today date = CONVERT(date, GETDATE());
+                DECLARE @MonthStart date = DATEFROMPARTS(YEAR(@Today), MONTH(@Today), 1);
+                DECLARE @PreviousMonth date = DATEADD(month, -1, @MonthStart);
+
+                SELECT p.ProductId,
+                       c.CategoryId,
+                       c.CategoryName,
+                       p.ProductName,
+                       p.Manufacturer,
+                       p.Composition,
+                       p.Description,
+                       p.ImageData,
+                       p.Price,
+                       COALESCE(stock.TotalStock, CONVERT(bigint, 0)) AS TotalStock,
+                       CASE WHEN NOT EXISTS
+                       (
+                           SELECT 1
+                           FROM dbo.OrderItems AS oi
+                           INNER JOIN dbo.Orders AS o ON oi.OrderId = o.OrderId
+                           INNER JOIN dbo.ProductItems AS orderedItem
+                               ON oi.ProductItemId = orderedItem.ProductItemId
+                           WHERE orderedItem.ProductId = p.ProductId
+                             AND o.OrderDate >= @PreviousMonth
+                             AND o.OrderDate < @MonthStart
+                       ) THEN 25 ELSE 0 END AS DiscountPercent
+                FROM dbo.Products AS p
+                INNER JOIN dbo.Subcategories AS s ON p.SubcategoryId = s.SubcategoryId
+                INNER JOIN dbo.Categories AS c ON s.CategoryId = c.CategoryId
+                LEFT JOIN
+                (
+                    SELECT ProductId, SUM(CONVERT(bigint, Quantity)) AS TotalStock
+                    FROM dbo.ProductItems
+                    GROUP BY ProductId
+                ) AS stock ON p.ProductId = stock.ProductId
+                WHERE (@CategoryId = 0 OR c.CategoryId = @CategoryId)
+                  AND (@Search = N''
+                       OR CHARINDEX(@Search, p.ProductName COLLATE Cyrillic_General_100_CI_AS) > 0
+                       OR CHARINDEX(@Search, p.Description COLLATE Cyrillic_General_100_CI_AS) > 0)
+                ORDER BY p.ProductId;";
+
+            using (SqlConnection connection = Database.CreateConnection())
+            {
+                connection.Open();
+
+                using (SqlCommand command = new SqlCommand(sql, connection))
+                {
+                    command.Parameters.Add("@Search", SqlDbType.NVarChar, 250).Value = search;
+                    command.Parameters.Add("@CategoryId", SqlDbType.Int).Value = categoryId;
+
+                    using (SqlDataReader reader = command.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            CatalogProduct product = new CatalogProduct();
+                            product.ProductId = reader.GetInt32(0);
+                            product.CategoryId = reader.GetInt32(1);
+                            product.CategoryName = reader.GetString(2);
+                            product.ProductName = reader.GetString(3);
+                            product.Manufacturer = reader.GetString(4);
+                            product.Composition = reader.GetString(5);
+                            product.Description = reader.GetString(6);
+
+                            if (!reader.IsDBNull(7))
+                                product.ImageData = reader.GetFieldValue<byte[]>(7);
+
+                            product.BasePrice = reader.GetDecimal(8);
+                            product.TotalStock = reader.GetInt64(9);
+                            product.DiscountPercent = reader.GetInt32(10);
+                            products.Add(product);
+                        }
+                    }
+                }
+            }
+
+            return products;
+        }
+    }
+}
