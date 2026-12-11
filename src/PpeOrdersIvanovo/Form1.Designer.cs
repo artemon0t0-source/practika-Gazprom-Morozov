@@ -1,4 +1,4 @@
-using System.Drawing;
+﻿using System.Drawing;
 using System.Windows.Forms;
 
 namespace PpeOrdersIvanovo
@@ -36,6 +36,11 @@ namespace PpeOrdersIvanovo
             sortLabel = new Label();
             sortComboBox = new ComboBox();
             refreshButton = new Button();
+            orderActionsPanel = new Panel();
+            openProductButton = new Button();
+            orderButton = new Button();
+            ordersListButton = new Button();
+            orderHintLabel = new Label();
             catalogPanel = new Panel();
             catalogGrid = new DataGridView();
             imageColumn = new DataGridViewImageColumn();
@@ -52,6 +57,7 @@ namespace PpeOrdersIvanovo
             legendLabel = new Label();
             headerPanel.SuspendLayout();
             filterPanel.SuspendLayout();
+            orderActionsPanel.SuspendLayout();
             catalogPanel.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)catalogGrid).BeginInit();
             footerPanel.SuspendLayout();
@@ -202,14 +208,74 @@ namespace PpeOrdersIvanovo
             refreshButton.UseVisualStyleBackColor = false;
             refreshButton.Click += refreshButton_Click;
 
+            orderActionsPanel.BackColor = Color.White;
+            orderActionsPanel.Controls.Add(openProductButton);
+            orderActionsPanel.Controls.Add(orderButton);
+            orderActionsPanel.Controls.Add(ordersListButton);
+            orderActionsPanel.Controls.Add(orderHintLabel);
+            orderActionsPanel.Dock = DockStyle.Top;
+            orderActionsPanel.Location = new Point(0, 176);
+            orderActionsPanel.Name = "orderActionsPanel";
+            orderActionsPanel.Size = new Size(1140, 56);
+            orderActionsPanel.TabIndex = 2;
+
+            openProductButton.BackColor = Color.White;
+            openProductButton.Enabled = false;
+            openProductButton.FlatStyle = FlatStyle.Flat;
+            openProductButton.FlatAppearance.BorderColor = Color.FromArgb(112, 178, 175);
+            openProductButton.ForeColor = Color.FromArgb(26, 54, 52);
+            openProductButton.Location = new Point(20, 10);
+            openProductButton.Name = "openProductButton";
+            openProductButton.Size = new Size(180, 36);
+            openProductButton.TabIndex = 0;
+            openProductButton.Text = "Карточка товара";
+            openProductButton.UseVisualStyleBackColor = false;
+            openProductButton.Click += openProductButton_Click;
+
+            orderButton.BackColor = Color.FromArgb(112, 178, 175);
+            orderButton.Enabled = false;
+            orderButton.FlatStyle = FlatStyle.Flat;
+            orderButton.FlatAppearance.BorderColor = Color.FromArgb(90, 150, 147);
+            orderButton.Font = new Font("Calibri", 11F, FontStyle.Bold);
+            orderButton.ForeColor = Color.FromArgb(23, 59, 57);
+            orderButton.Location = new Point(212, 10);
+            orderButton.Name = "orderButton";
+            orderButton.Size = new Size(170, 36);
+            orderButton.TabIndex = 1;
+            orderButton.Text = "Заказ (0)";
+            orderButton.UseVisualStyleBackColor = false;
+            orderButton.Click += orderButton_Click;
+
+            ordersListButton.BackColor = Color.White;
+            ordersListButton.Enabled = false;
+            ordersListButton.FlatStyle = FlatStyle.Flat;
+            ordersListButton.FlatAppearance.BorderColor = Color.FromArgb(112, 178, 175);
+            ordersListButton.ForeColor = Color.FromArgb(26, 54, 52);
+            ordersListButton.Location = new Point(394, 10);
+            ordersListButton.Name = "ordersListButton";
+            ordersListButton.Size = new Size(170, 36);
+            ordersListButton.TabIndex = 2;
+            ordersListButton.Text = "Список заказов";
+            ordersListButton.UseVisualStyleBackColor = false;
+            ordersListButton.Click += ordersListButton_Click;
+
+            orderHintLabel.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            orderHintLabel.Font = new Font("Calibri", 10F);
+            orderHintLabel.ForeColor = Color.FromArgb(65, 91, 87);
+            orderHintLabel.Location = new Point(584, 10);
+            orderHintLabel.Name = "orderHintLabel";
+            orderHintLabel.Size = new Size(536, 36);
+            orderHintLabel.Text = "Войдите в систему, чтобы формировать заказ.";
+            orderHintLabel.TextAlign = ContentAlignment.MiddleLeft;
+
             catalogPanel.BackColor = Color.White;
             catalogPanel.Controls.Add(catalogGrid);
             catalogPanel.Dock = DockStyle.Fill;
-            catalogPanel.Location = new Point(0, 176);
+            catalogPanel.Location = new Point(0, 232);
             catalogPanel.Name = "catalogPanel";
             catalogPanel.Padding = new Padding(20, 12, 20, 6);
-            catalogPanel.Size = new Size(1140, 496);
-            catalogPanel.TabIndex = 2;
+            catalogPanel.Size = new Size(1140, 440);
+            catalogPanel.TabIndex = 3;
 
             catalogGrid.AllowUserToAddRows = false;
             catalogGrid.AllowUserToDeleteRows = false;
@@ -250,8 +316,9 @@ namespace PpeOrdersIvanovo
             catalogGrid.RowHeadersVisible = false;
             catalogGrid.RowTemplate.Height = 104;
             catalogGrid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            catalogGrid.Size = new Size(1100, 478);
+            catalogGrid.Size = new Size(1100, 422);
             catalogGrid.TabIndex = 0;
+            catalogGrid.CellDoubleClick += catalogGrid_CellDoubleClick;
 
             imageCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
             imageCellStyle.NullValue = null;
@@ -328,7 +395,7 @@ namespace PpeOrdersIvanovo
             footerPanel.Location = new Point(0, 672);
             footerPanel.Name = "footerPanel";
             footerPanel.Size = new Size(1140, 48);
-            footerPanel.TabIndex = 3;
+            footerPanel.TabIndex = 4;
 
             statusLabel.Font = new Font("Calibri", 10F);
             statusLabel.ForeColor = Color.FromArgb(65, 91, 87);
@@ -359,6 +426,7 @@ namespace PpeOrdersIvanovo
             ClientSize = new Size(1140, 720);
             Controls.Add(catalogPanel);
             Controls.Add(footerPanel);
+            Controls.Add(orderActionsPanel);
             Controls.Add(filterPanel);
             Controls.Add(headerPanel);
             Font = new Font("Calibri", 11F);
@@ -370,6 +438,7 @@ namespace PpeOrdersIvanovo
             headerPanel.ResumeLayout(false);
             filterPanel.ResumeLayout(false);
             filterPanel.PerformLayout();
+            orderActionsPanel.ResumeLayout(false);
             catalogPanel.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)catalogGrid).EndInit();
             footerPanel.ResumeLayout(false);
@@ -390,6 +459,11 @@ namespace PpeOrdersIvanovo
         private Label sortLabel;
         private ComboBox sortComboBox;
         private Button refreshButton;
+        private Panel orderActionsPanel;
+        private Button openProductButton;
+        private Button orderButton;
+        private Button ordersListButton;
+        private Label orderHintLabel;
         private Panel catalogPanel;
         private DataGridView catalogGrid;
         private DataGridViewImageColumn imageColumn;

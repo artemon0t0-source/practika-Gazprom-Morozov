@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
@@ -12,7 +12,9 @@ namespace PpeOrdersIvanovo
     public partial class Form1 : Form
     {
         private UserAccount? currentUser;
+        private readonly OrderDraft orderDraft = new OrderDraft();
         private bool updatingFilters;
+        private bool returnToOrders;
         private bool databaseErrorShown;
         private Image? placeholderImage;
         private readonly List<Image> productImages = new List<Image>();
@@ -37,6 +39,17 @@ namespace PpeOrdersIvanovo
             searchTextBox.Enabled = signedIn;
             categoryComboBox.Enabled = signedIn;
             sortComboBox.Enabled = signedIn;
+            openProductButton.Enabled = signedIn;
+            orderButton.Enabled = signedIn;
+            bool staff = OrderManagementRepository.CanManageOrders(currentUser);
+            ordersListButton.Enabled = staff;
+            ordersListButton.Visible = staff;
+
+            // Используем фактические координаты элементов после масштабирования DPI.
+            orderHintLabel.Left = (staff ? ordersListButton.Right : orderButton.Right) + openProductButton.Left;
+            orderHintLabel.Width = Math.Max(1,
+                orderActionsPanel.ClientSize.Width - orderHintLabel.Left - openProductButton.Left);
+            UpdateOrderButton();
 
             if (currentUser == null)
             {
@@ -252,6 +265,11 @@ namespace PpeOrdersIvanovo
         {
             if (currentUser != null)
             {
+                if (!ConfirmDiscardDraft())
+                    return;
+
+                orderDraft.Clear();
+                returnToOrders = false;
                 currentUser = null;
                 UpdateAccess();
                 ResetFilters();
@@ -269,6 +287,147 @@ namespace PpeOrdersIvanovo
                     ReloadCatalog(true);
                 }
             }
+        }
+
+        private void UpdateOrderButton()
+        {
+            orderButton.Text = "Заказ (" + orderDraft.Items.Count + ")";
+
+            if (currentUser == null)
+                orderHintLabel.Text = "Войдите в систему, чтобы формировать заказ.";
+            else if (returnToOrders)
+                orderHintLabel.Text = "Новый заказ: выберите товары, затем нажмите «Заказ».";
+            else
+                orderHintLabel.Text = "Выберите товар или откройте карточку двойным щелчком.";
+        }
+
+        private void OpenProduct(CatalogProduct product)
+        {
+            if (currentUser == null)
+                return;
+
+            using (ProductDetailsForm form = new ProductDetailsForm(product.ProductId, orderDraft))
+            {
+                form.ShowDialog(this);
+            }
+
+            UpdateOrderButton();
+        }
+
+        private void openProductButton_Click(object? sender, EventArgs e)
+        {
+            if (currentUser == null)
+                return;
+
+            if (catalogGrid.SelectedRows.Count == 0)
+            {
+                UiMessages.ShowWarning(this, "Выберите модель товара в каталоге.");
+                return;
+            }
+
+            CatalogProduct? product = catalogGrid.SelectedRows[0].Tag as CatalogProduct;
+
+            if (product != null)
+                OpenProduct(product);
+        }
+
+        private void catalogGrid_CellDoubleClick(object? sender, DataGridViewCellEventArgs e)
+        {
+            if (currentUser == null || e.RowIndex < 0)
+                return;
+
+            CatalogProduct? product = catalogGrid.Rows[e.RowIndex].Tag as CatalogProduct;
+
+            if (product != null)
+                OpenProduct(product);
+        }
+
+        private void orderButton_Click(object? sender, EventArgs e)
+        {
+            if (currentUser == null)
+                return;
+
+            int savedOrderId = 0;
+            bool cancelled = false;
+
+            using (OrderForm form = new OrderForm(currentUser, orderDraft))
+            {
+                if (form.ShowDialog(this) == DialogResult.OK)
+                {
+                    savedOrderId = form.SavedOrderId;
+                    ReloadCatalog(false);
+                }
+                else
+                {
+                    cancelled = form.OrderCancelled;
+                }
+            }
+
+            bool openList = returnToOrders && (savedOrderId > 0 || cancelled);
+
+            if (openList)
+                returnToOrders = false;
+
+            UpdateOrderButton();
+
+            if (openList)
+                ShowOrdersList(savedOrderId);
+        }
+
+        private void ordersListButton_Click(object? sender, EventArgs e)
+        {
+            ShowOrdersList(0);
+        }
+
+        private void ShowOrdersList(int selectedOrderId)
+        {
+            if (currentUser == null || !OrderManagementRepository.CanManageOrders(currentUser))
+                return;
+
+            while (true)
+            {
+                DialogResult result;
+
+                using (OrdersListForm form = new OrdersListForm(currentUser, selectedOrderId))
+                {
+                    result = form.ShowDialog(this);
+                }
+
+                // Возможные удаления и изменения даты уже сохранены в БД.
+                ReloadCatalog(false);
+
+                if (result != DialogResult.Retry)
+                    return;
+
+                if (!ConfirmDiscardDraft())
+                    continue;
+
+                orderDraft.Clear();
+                returnToOrders = true;
+                ResetFilters();
+                ReloadCatalog(false);
+                UpdateOrderButton();
+                return;
+            }
+        }
+
+        private bool ConfirmDiscardDraft()
+        {
+            if (orderDraft.Items.Count == 0)
+                return true;
+
+            DialogResult answer = MessageBox.Show(this,
+                "В формируемом заказе остались позиции. Несохранённый заказ будет отменён. Продолжить?",
+                "Отмена незавершённого заказа", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            return answer == DialogResult.Yes;
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (e.CloseReason == CloseReason.UserClosing && !ConfirmDiscardDraft())
+                e.Cancel = true;
+
+            base.OnFormClosing(e);
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)

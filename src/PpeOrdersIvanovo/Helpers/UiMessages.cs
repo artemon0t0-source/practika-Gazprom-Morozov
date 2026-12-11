@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Windows.Forms;
 
 namespace PpeOrdersIvanovo.Helpers
@@ -9,10 +9,16 @@ namespace PpeOrdersIvanovo.Helpers
         {
             MessageBox.Show(
                 owner,
-                "Не удалось получить данные. Проверьте, запущен ли SQL Server и доступна ли база PpeOrdersIvanovo.\n\n" + ex.Message,
+                "Не удалось выполнить операцию с базой данных. Проверьте, запущен ли SQL Server и доступна ли база PpeOrdersIvanovo.\n\n" + ex.Message,
                 "Ошибка работы с базой данных",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);
+        }
+
+        public static void ShowWarning(IWin32Window owner, string message)
+        {
+            MessageBox.Show(owner, message, "Проверьте данные",
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 }
