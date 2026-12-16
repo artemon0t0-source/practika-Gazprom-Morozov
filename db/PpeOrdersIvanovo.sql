@@ -10,6 +10,14 @@ GO
 
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
+-- Параметры сеанса для создания фильтрованного уникального индекса.
+SET ANSI_NULLS ON;
+SET ANSI_PADDING ON;
+SET ANSI_WARNINGS ON;
+SET ARITHABORT ON;
+SET CONCAT_NULL_YIELDS_NULL ON;
+SET QUOTED_IDENTIFIER ON;
+SET NUMERIC_ROUNDABORT OFF;
 
 IF DB_NAME() <> N'PpeOrdersIvanovo'
     THROW 50001, N'Не выбрана база данных PpeOrdersIvanovo.', 1;
@@ -104,8 +112,15 @@ BEGIN TRY
         LastName nvarchar(60) NOT NULL,
         FirstName nvarchar(60) NOT NULL,
         MiddleName nvarchar(60) NULL,
-        CONSTRAINT PK_Clients PRIMARY KEY (ClientId)
+        UserId int NULL,
+        CONSTRAINT PK_Clients PRIMARY KEY (ClientId),
+        CONSTRAINT FK_Clients_Users FOREIGN KEY (UserId) REFERENCES dbo.Users (UserId) ON DELETE NO ACTION ON UPDATE NO ACTION
     );
+
+    -- Получателю без учётной записи логин не требуется.
+    -- Одну учётную запись можно привязать только к одному клиенту.
+    CREATE UNIQUE INDEX UX_Clients_UserId ON dbo.Clients (UserId)
+        WHERE UserId IS NOT NULL;
 
     CREATE TABLE dbo.Orders
     (
@@ -379,6 +394,18 @@ BEGIN TRY
         (12, N'Савельева', N'Вера', N'Николаевна');
     SET IDENTITY_INSERT dbo.Clients OFF;
 
+    -- Соответствие демонстрационных клиентов и пользователей задано явно.
+    -- У клиентов 11 и 12 нет учётной записи. Сопоставление по ФИО не выполняется.
+    UPDATE c SET UserId = m.UserId
+    FROM dbo.Clients AS c
+    INNER JOIN (VALUES
+        (1, 6), (2, 7), (3, 8), (4, 9), (5, 10),
+        (6, 11), (7, 12), (8, 13), (9, 14), (10, 15)
+    ) AS m(ClientId, UserId) ON m.ClientId = c.ClientId;
+
+    IF @@ROWCOUNT <> 10
+        THROW 50003, N'Не удалось связать клиентов с учётными записями.', 1;
+
     DECLARE @CurrentMonth date = DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1);
 
     SET IDENTITY_INSERT dbo.Orders ON;
@@ -563,3 +590,10 @@ FROM dbo.Products AS p
 INNER JOIN dbo.ProductItems AS pi ON p.ProductId = pi.ProductId
 GROUP BY p.ProductId, p.ProductName, p.Price
 ORDER BY p.ProductId;
+
+-- Для исходного набора ожидаются 12 клиентов, 10 связей, 2 клиента без логина.
+SELECT COUNT(*) AS [Клиентов],
+       COUNT(u.UserId) AS [С учётной записью],
+       COUNT(*) - COUNT(u.UserId) AS [Без учётной записи]
+FROM dbo.Clients AS c
+LEFT JOIN dbo.Users AS u ON u.UserId = c.UserId;

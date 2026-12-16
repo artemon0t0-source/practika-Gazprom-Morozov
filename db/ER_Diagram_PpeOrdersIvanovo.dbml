@@ -63,6 +63,7 @@ Table dbo.Clients {
   LastName nvarchar(60) [not null]
   FirstName nvarchar(60) [not null]
   MiddleName nvarchar(60) [null]
+  UserId int [null, note: 'Учётная запись клиента. В SQL Server индекс UX_Clients_UserId уникален только для UserId IS NOT NULL.']
 }
 
 Table dbo.Orders {
@@ -88,6 +89,8 @@ Ref FK_Subcategories_Categories: dbo.Subcategories.CategoryId > dbo.Categories.C
 Ref FK_Products_Subcategories: dbo.Products.SubcategoryId > dbo.Subcategories.SubcategoryId [delete: no action, update: no action]
 Ref FK_ProductItems_Products: dbo.ProductItems.ProductId > dbo.Products.ProductId [delete: no action, update: no action]
 Ref FK_ProductItems_Sizes: dbo.ProductItems.SizeId > dbo.Sizes.SizeId [delete: no action, update: no action]
+// Второй столбец связи 1:1 является внешним ключом. Участие обеих сторон необязательно.
+Ref FK_Clients_Users: dbo.Users.UserId - dbo.Clients.UserId [delete: no action, update: no action]
 Ref FK_Orders_Clients: dbo.Orders.ClientId > dbo.Clients.ClientId [delete: no action, update: no action]
 Ref FK_OrderItems_Orders: dbo.OrderItems.OrderId > dbo.Orders.OrderId [delete: no action, update: no action]
 Ref FK_OrderItems_ProductItems: dbo.OrderItems.ProductItemId > dbo.ProductItems.ProductItemId [delete: no action, update: no action]
